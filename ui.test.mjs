@@ -1,0 +1,22 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+test('生成的离线页面：提交、切换显示、修改后清空、错误提示',()=>{
+  const handlers={};
+  const control=(name,fields={})=>({...fields,addEventListener:(event,cb)=>handlers[name+event]=cb});
+  const form=control('form',{op:control('op',{value:'parallel'}),values:control('values',{value:'6+j8\n10∠0°'}),polar:control('polar',{checked:false})});
+  const output={textContent:''};
+  const html=readFileSync(new URL('index.html',import.meta.url),'utf8');
+  vm.runInNewContext(html.match(/<script>([\s\S]*?)<\/script>/)[1],{document:{querySelector:s=>s==='form'?form:output}});
+  handlers.formsubmit({preventDefault(){}});
+  assert.equal(output.textContent,'5 + j2.5');
+  form.polar.checked=true;
+  handlers.polarchange();
+  assert.match(output.textContent,/^5\.59016994∠26\.5650512°$/);
+  form.values.value='wrong\n10';
+  handlers.valuesinput();
+  assert.equal(output.textContent,'');
+  handlers.formsubmit({preventDefault(){}});
+  assert.match(output.textContent,/格式不对/);
+});

@@ -1,0 +1,12 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>相量台 | 电路复数计算器</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f6fa;color:#162b40;font:17px/1.6 system-ui,sans-serif}main{max-width:620px;margin:7vh auto;padding:24px}h1{margin:0;font-size:38px}p{margin:.4em 0 1.3em;color:#41566b}form{padding:20px;background:white;border-radius:16px;border:1px solid #ccdce8}label{display:block;margin:0 0 12px}textarea,select,button{display:block;width:100%;font:inherit;padding:10px;border-radius:8px;border:1px solid #7b91a6;color:inherit;background:white}textarea{min-height:100px;resize:vertical}button{background:#124b6d;color:white;font-weight:650;cursor:pointer}output{display:block;margin-top:14px;font-size:22px;overflow-wrap:anywhere}.toggle{margin-top:14px}
+</style>
+<main><h1>相量台</h1><p>电路复数与并联阻抗计算器。角度用度，虚数单位用 j。</p>
+<form><label>运算<select name="op"><option value="parallel">阻抗并联</option><option value="+">加</option><option value="-">减</option><option value="*">乘</option><option value="/">除</option></select></label>
+<label>每行一个复数<textarea name="values" spellcheck="false" required>6+j8
+10∠0°</textarea></label><button>计算</button><label class="toggle"><input name="polar" type="checkbox"> 极坐标显示</label><output aria-live="polite"></output></form>
+<p>支持 3+j4、3-4j、10∠30°、10@30 和纯实数。并联可输入多条支路。</p></main>
+<!--SCRIPT-->
+</html>

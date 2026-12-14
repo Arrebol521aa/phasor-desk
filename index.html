@@ -1,0 +1,93 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>相量台 | 电路复数计算器</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f6fa;color:#162b40;font:17px/1.6 system-ui,sans-serif}main{max-width:620px;margin:7vh auto;padding:24px}h1{margin:0;font-size:38px}p{margin:.4em 0 1.3em;color:#41566b}form{padding:20px;background:white;border-radius:16px;border:1px solid #ccdce8}label{display:block;margin:0 0 12px}textarea,select,button{display:block;width:100%;font:inherit;padding:10px;border-radius:8px;border:1px solid #7b91a6;color:inherit;background:white}textarea{min-height:100px;resize:vertical}button{background:#124b6d;color:white;font-weight:650;cursor:pointer}output{display:block;margin-top:14px;font-size:22px;overflow-wrap:anywhere}.toggle{margin-top:14px}
+</style>
+<main><h1>相量台</h1><p>电路复数与并联阻抗计算器。角度用度，虚数单位用 j。</p>
+<form><label>运算<select name="op"><option value="parallel">阻抗并联</option><option value="+">加</option><option value="-">减</option><option value="*">乘</option><option value="/">除</option></select></label>
+<label>每行一个复数<textarea name="values" spellcheck="false" required>6+j8
+10∠0°</textarea></label><button>计算</button><label class="toggle"><input name="polar" type="checkbox"> 极坐标显示</label><output aria-live="polite"></output></form>
+<p>支持 3+j4、3-4j、10∠30°、10@30 和纯实数。并联可输入多条支路。</p></main>
+<script>
+(()=>{
+const number = '[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:e[+-]?\\d+)?';
+const unsigned = number.slice(5);
+const polar = new RegExp(`^(${number})[∠@](${number})(?:°|deg)?$`);
+const cart = new RegExp(`^(${number})([+-])(?:j(${unsigned})?|(${unsigned})j)$`);
+const imag = new RegExp(`^([+-]?)(?:j(${unsigned})?|(${unsigned})j)$`);
+const real = new RegExp(`^${number}$`);
+function checked(a,b) {
+  if (!Number.isFinite(a) || !Number.isFinite(b)) throw Error('数值超出计算范围');
+  return [a,b];
+}
+function parse(input) {
+  const s = input.trim().replace(/\s+/g,'').replaceAll('−','-').toLowerCase().replaceAll('i','j');
+  let m;
+  if ((m = polar.exec(s))) {
+    const r = Number(m[1]), degrees = Number(m[2]);
+    if (r < 0) throw Error('极坐标幅值不能为负');
+    if (!Number.isFinite(degrees)) throw Error('角度超出计算范围');
+    const t = (degrees % 360) * Math.PI / 180;
+    return checked(r*Math.cos(t), r*Math.sin(t));
+  }
+  if ((m = cart.exec(s))) return checked(+m[1], (m[2]==='-'?-1:1)*Number(m[3]??m[4]??1));
+  if ((m = imag.exec(s))) return checked(0,(m[1]==='-'?-1:1)*Number(m[2]??m[3]??1));
+  if (real.test(s)) return checked(Number(s),0);
+  throw Error('格式不对：试试 3+j4、3-4j 或 10∠30°');
+}
+function calc(op,[a,b],[c,d]) {
+  if (op==='+') return checked(a+c,b+d);
+  if (op==='-') return checked(a-c,b-d);
+  if (op==='*') return checked(a*c-b*d,a*d+b*c);
+  if (op!=='/') throw Error('未知运算');
+  const scale = Math.max(Math.abs(c),Math.abs(d));
+  if (!scale) throw Error('不能除以零');
+  c/=scale; d/=scale; a/=scale; b/=scale;
+  const den=c*c+d*d;
+  return checked((a*c+b*d)/den,(b*c-a*d)/den);
+}
+function parallel(zs) {
+  if(zs.length<2) throw Error('至少输入两条支路');
+  if(zs.some(([a,b])=>!a&&!b)) return [0,0];
+  let a=0,b=0,total=0;
+  for(const z of zs) {
+    const [u,v]=calc('/',[1,0],z);
+    a+=u; b+=v; total+=Math.hypot(u,v);
+  }
+  if(!Number.isFinite(total)) throw Error('数值超出计算范围');
+  if(Math.hypot(a,b)<=total*8*Number.EPSILON) throw Error('总导纳接近零，等效阻抗无有限值');
+  return calc('/',[1,0],[a,b]);
+}
+function format([a,b],polar=false) {
+  const n=x=>String(Number(x.toPrecision(9))||0);
+  const r=Math.hypot(a,b);
+  if(!Number.isFinite(r)) throw Error('数值超出计算范围');
+  if(polar) return r ? `${n(r)}∠${n(Math.atan2(b,a)*180/Math.PI)}°` : '0（相角未定义）';
+  if (Math.abs(a)<=r*8*Number.EPSILON) a=0;
+  if (Math.abs(b)<=r*8*Number.EPSILON) b=0;
+  return `${n(a)} ${b<0?'-':'+'} j${n(Math.abs(b))}`;
+}
+
+const form=document.querySelector('form'), op=form.op, input=form.values;
+const output=document.querySelector('output');
+let last;
+function show(){output.textContent=last ? format(last,form.polar.checked) : '';}
+function compute(event) {
+  event?.preventDefault();
+  try {
+    const rows=input.value.trim().split(/[\n,，;；]+/).map(x=>x.trim()).filter(Boolean);
+    if (op.value!=='parallel'&&rows.length!==2) throw Error('请输入两个操作数，每行一个');
+    const zs=rows.map(parse);
+    last=op.value==='parallel'?parallel(zs):calc(op.value,...zs);
+    show();
+  } catch (error) { last=null;output.textContent=error.message; }
+}
+function reset(){last=null;show();}
+form.addEventListener('submit',compute);
+input.addEventListener('input',reset);
+op.addEventListener('change',reset);
+form.polar.addEventListener('change',()=>{try{show();}catch(e){output.textContent=e.message;}});
+
+})();
+</script>
+</html>
